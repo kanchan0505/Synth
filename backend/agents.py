@@ -6,15 +6,28 @@ from langchain_core.output_parsers import StrOutputParser
 from tools import web_search,scrape_url
 
 import os
+from pathlib import Path
 from dotenv import load_dotenv
-load_dotenv()
 
-#model setup
+load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
+
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+GROQ_MODEL = os.getenv("GROQ_MODEL", "").strip() or DEFAULT_GROQ_MODEL
+
+# Keep GPT-OSS reasoning out of the report and critic feedback.
+model_options = (
+    {"reasoning_format": "hidden", "reasoning_effort": "low"}
+    if GROQ_MODEL in {"openai/gpt-oss-120b", "openai/gpt-oss-20b"}
+    else {}
+)
+
 llm = ChatGroq(
-    model="llama-3.3-70b-versatile",
+    model=GROQ_MODEL,
     temperature=0,
     timeout=60,
-    groq_api_key=os.getenv("GROQ_API_KEY")
+    max_tokens=1000,
+    groq_api_key=os.getenv("GROQ_API_KEY"),
+    **model_options,
 )
 
 #creating agent--1st 
@@ -52,7 +65,7 @@ Be detailed, factual and professional. Please use standard Markdown formatting: 
 ])
 
 #invoking writer chain 
-writer_chain= writer_prompt | llm | StrOutputParser() #a structured output we got by using strOutputParser
+writer_chain = writer_prompt | llm.bind(max_tokens=1800) | StrOutputParser()
 
 #critic_chain
 
