@@ -2,10 +2,12 @@ from langchain.tools import tool #a decorator
 import requests #online web se scrapping krnie so have to use requests
 from bs4 import BeautifulSoup
 from tavily import TavilyClient
-import os 
+import os
+from pathlib import Path
 from dotenv import load_dotenv
 from rich import print #just for printing properly on. terminal
-load_dotenv()
+
+load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 
 #TOOL-1------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 #creating very first tool - tavily api key(fetching data)
