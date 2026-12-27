@@ -1,11 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from groq import NotFoundError
 from pydantic import BaseModel
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent / ".env", override=True)
 
 from pipeline import run_research_pipeline
 
@@ -50,6 +52,22 @@ async def research(req: ResearchRequest):
         result = await asyncio.to_thread(run_research_pipeline, req.query)
         return result
     except Exception as e:
+        groq_error = e.__cause__
+        if isinstance(groq_error, NotFoundError) and isinstance(groq_error.body, dict):
+            error_details = groq_error.body.get("error", groq_error.body)
+        else:
+            error_details = None
+        if isinstance(error_details, dict) and error_details.get("code") == "model_not_found":
+            return JSONResponse(
+                status_code=502,
+                content={
+                    "error": "groq_model_unavailable",
+                    "message": (
+                        "Groq could not access the configured model. Set GROQ_MODEL "
+                        "to a model available to your Groq project and restart the backend."
+                    ),
+                },
+            )
         return JSONResponse(
             status_code=500,
             content={"error": "pipeline_failed", "message": str(e)}
